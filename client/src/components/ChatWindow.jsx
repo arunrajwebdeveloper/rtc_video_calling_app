@@ -10,8 +10,10 @@ import {
   PhoneIncoming,
   PhoneOutgoing,
   PhoneMissed,
+  Smile,
 } from "lucide-react";
 import { encryptText, decryptText, getDerivedSharedKey } from "../lib/crypto.js";
+import EmojiPicker from "./EmojiPicker.jsx";
 import { soundManager } from "../lib/sound.js";
 import {
   formatDuration,
@@ -69,10 +71,13 @@ export default function ChatWindow({
   const [historyError, setHistoryError] = useState("");
   const [sendError, setSendError] = useState("");
   const [keyWarning, setKeyWarning] = useState("");
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const messagesRef = useRef([]);
   const sharedKeyRef = useRef(null);
+  const inputRef = useRef(null);
+  const emojiWrapperRef = useRef(null);
   const currentUserId = currentUser?.id;
   const isFriend = activePeer?.isFriend !== false;
   const canCall = isFriend && isPeerOnline;
@@ -372,6 +377,35 @@ export default function ChatWindow({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
 
+  useEffect(() => {
+    setShowEmojiPicker(false);
+  }, [activePeer?.id]);
+
+  useEffect(() => {
+    if (!showEmojiPicker) return;
+
+    const handlePointerDown = (e) => {
+      if (
+        emojiWrapperRef.current &&
+        !emojiWrapperRef.current.contains(e.target)
+      ) {
+        setShowEmojiPicker(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setShowEmojiPicker(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showEmojiPicker]);
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     soundManager.init();
@@ -421,8 +455,7 @@ export default function ChatWindow({
     }
   };
 
-  const handleInputChange = (e) => {
-    setInputText(e.target.value);
+  const notifyTyping = () => {
     if (!socket || !activePeer) return;
 
     socket.emit("typing", { receiverId: activePeer.id, isTyping: true });
@@ -431,6 +464,28 @@ export default function ChatWindow({
     typingTimeoutRef.current = setTimeout(() => {
       socket.emit("typing", { receiverId: activePeer.id, isTyping: false });
     }, 1500);
+  };
+
+  const handleInputChange = (e) => {
+    setInputText(e.target.value);
+    notifyTyping();
+  };
+
+  const handleEmojiSelect = (emoji) => {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? inputText.length;
+    const end = input?.selectionEnd ?? inputText.length;
+    const nextText = inputText.slice(0, start) + emoji + inputText.slice(end);
+    const caret = start + emoji.length;
+
+    setInputText(nextText);
+    notifyTyping();
+
+    requestAnimationFrame(() => {
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(caret, caret);
+    });
   };
 
   const timeline = [
@@ -694,17 +749,48 @@ export default function ChatWindow({
         onSubmit={handleSendMessage}
         className="p-3 border-t border-slate-800 bg-slate-900/90 flex items-center gap-2"
       >
-        <input
-          type="text"
-          placeholder={`Type an encrypted message to ${displayName(activePeer)}...`}
-          value={inputText}
-          onChange={handleInputChange}
-          className="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-2xl py-3 px-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
-        />
+        <div className="relative flex-1 min-w-0">
+          <input
+            ref={inputRef}
+            type="text"
+            placeholder={`Type an encrypted message to ${displayName(activePeer)}...`}
+            value={inputText}
+            onChange={handleInputChange}
+            className="w-full bg-slate-800/80 border border-slate-700/60 rounded-2xl py-3 pl-4 pr-12 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+          />
+          <div
+            ref={emojiWrapperRef}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2"
+          >
+            <button
+              type="button"
+              onClick={() => setShowEmojiPicker((open) => !open)}
+              title="Insert emoji"
+              aria-label="Insert emoji"
+              aria-expanded={showEmojiPicker}
+              className={`p-2 rounded-xl cursor-pointer transition-colors ${
+                showEmojiPicker
+                  ? "bg-blue-600/25 text-blue-300"
+                  : "text-slate-400 hover:text-amber-300 hover:bg-slate-700/60"
+              }`}
+            >
+              <Smile className="w-5 h-5" />
+            </button>
+            {showEmojiPicker && (
+              <EmojiPicker
+                onSelect={handleEmojiSelect}
+                onClose={() => {
+                  setShowEmojiPicker(false);
+                  inputRef.current?.focus();
+                }}
+              />
+            )}
+          </div>
+        </div>
         <button
           type="submit"
           disabled={!inputText.trim()}
-          className="p-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl shadow-lg shadow-blue-600/30 cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          className="p-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl shadow-lg shadow-blue-600/30 cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed flex-none"
         >
           <Send className="w-5 h-5" />
         </button>
