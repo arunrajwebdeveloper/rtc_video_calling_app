@@ -1,8 +1,11 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
+import { fileURLToPath } from "url";
 
-dotenv.config();
+dotenv.config({
+  path: fileURLToPath(new URL("./.env", import.meta.url)),
+});
 
 const JWT_SECRET = process.env.JWT_SECRET || "super_secret_rtc_jwt_access_key_2026";
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "super_secret_rtc_jwt_refresh_key_2026";

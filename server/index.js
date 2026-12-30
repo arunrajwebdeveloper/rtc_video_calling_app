@@ -1,6 +1,7 @@
 import express from "express";
 import http from "http";
 import { randomBytes } from "crypto";
+import { fileURLToPath } from "url";
 import { Server } from "socket.io";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -15,14 +16,31 @@ import {
   authMiddleware,
 } from "./auth.js";
 
-dotenv.config();
+// Load server/.env regardless of the working directory the process was
+// started from. Real environment variables (e.g. Render dashboard settings)
+// take precedence because dotenv does not override existing values.
+dotenv.config({
+  path: fileURLToPath(new URL("./.env", import.meta.url)),
+});
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 5656;
-const MONGODB_URI = process.env.MONGODB_URI;
+
+// Accept the common environment variable names used by hosting providers.
+// Local development falls back to a local MongoDB instance; deployed
+// environments must provide the URI through their environment settings.
+const configuredMongoUri =
+  process.env.MONGODB_URI ||
+  process.env.MONGO_URI ||
+  process.env.MONGODB_URL ||
+  process.env.MONGO_URL ||
+  process.env.DATABASE_URL ||
+  "";
+const MONGODB_URI =
+  configuredMongoUri || "mongodb://127.0.0.1:27017/secure_rtc_chat_app";
 
 function isValidId(id) {
   return mongoose.Types.ObjectId.isValid(id);
@@ -195,6 +213,12 @@ mongoose.connection.on("error", (err) => {
 
 // Connect to MongoDB
 async function startServer() {
+  if (!configuredMongoUri) {
+    console.warn(
+      "MONGODB_URI is not set. Falling back to local MongoDB at 127.0.0.1:27017. " +
+        "When deploying (e.g. Render), add MONGODB_URI to the service's Environment Variables."
+    );
+  }
   try {
     await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
     console.log("Connected to MongoDB successfully");
