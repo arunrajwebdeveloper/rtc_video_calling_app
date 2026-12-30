@@ -6,6 +6,7 @@ import SettingsModal from "./components/SettingsModal.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import ChatWindow from "./components/ChatWindow.jsx";
 import CallScreen from "./components/CallScreen.jsx";
+import SessionRestoreScreen from "./components/SessionRestoreScreen.jsx";
 import { getOrGenerateE2eeKeys } from "./lib/crypto.js";
 import { soundManager } from "./lib/sound.js";
 import { confirmToast } from "./lib/toast.jsx";
@@ -25,8 +26,17 @@ export default function App() {
   const [unreadCounts, setUnreadCounts] = useState({});
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [callState, setCallState] = useState(null); // { type: 'incoming' | 'outgoing' | 'active', peer, isVideo, offer }
+  const [authLoading, setAuthLoading] = useState(
+    () => !!localStorage.getItem("rtc_access_token")
+  );
+  const [authRestoreStatus, setAuthRestoreStatus] = useState(
+    "Restoring your session..."
+  );
+  const [authRestoreError, setAuthRestoreError] = useState("");
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const activePeerRef = useRef(activePeer);
   const callStateRef = useRef(callState);
+  const refreshPromiseRef = useRef(null);
 
   useEffect(() => {
     activePeerRef.current = activePeer;
@@ -50,57 +60,158 @@ export default function App() {
     }
   }, []);
 
-  // Token refresh loop & profile fetch
+  // Restore the saved session on refresh/reload. Keep showing the restore
+  // screen while this happens so the login form never flashes for a logged-in
+  // user, and retry through transient network / server cold-start failures.
   useEffect(() => {
-    if (!token) {
-      setCurrentUser(null);
+    let cancelled = false;
+
+    const storedAccess = localStorage.getItem("rtc_access_token");
+    const storedRefresh = localStorage.getItem("rtc_refresh_token");
+
+    if (!storedAccess) {
+      setAuthLoading(false);
       return;
     }
 
-    async function fetchMe() {
-      try {
-        let res = await fetch(`${serverURL}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+    let tokenToUse = storedAccess;
+    let refreshToUse = storedRefresh;
+    let retryIndex = 0;
+    let refreshCount = 0;
+    // Waits between retries: covers server sleeping/cold-starting plus brief
+    // network drops without giving up too early.
+    const RETRY_DELAYS = [2000, 4000, 6000, 8000, 10000, 10000, 10000];
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-        // If access token expired, try refreshing
-        if (res.status === 401 && refreshToken) {
-          const refreshRes = await fetch(`${serverURL}/api/auth/refresh`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ refreshToken }),
+    const waitBeforeRetry = async () => {
+      if (retryIndex >= RETRY_DELAYS.length) return false;
+      const delay = RETRY_DELAYS[retryIndex];
+      retryIndex += 1;
+      setAuthRestoreStatus("Reconnecting to the server...");
+      await sleep(delay);
+      return true;
+    };
+
+    async function restoreSession() {
+      setAuthLoading(true);
+      setAuthRestoreError("");
+      setAuthRestoreStatus("Restoring your session...");
+
+      while (!cancelled) {
+        let res;
+        try {
+          res = await fetch(`${serverURL}/api/auth/me`, {
+            headers: { Authorization: `Bearer ${tokenToUse}` },
           });
+        } catch (err) {
+          console.error("Failed to reach server while restoring session", err);
+          if (cancelled) return;
+          if (!(await waitBeforeRetry())) {
+            setAuthRestoreError(
+              "Could not reach the server. Check your internet connection and try again."
+            );
+            setAuthLoading(false);
+            return;
+          }
+          continue;
+        }
 
-          if (refreshRes.ok) {
-            const data = await refreshRes.json();
-            localStorage.setItem("rtc_access_token", data.accessToken);
-            localStorage.setItem("rtc_refresh_token", data.refreshToken);
-            setToken(data.accessToken);
-            setRefreshToken(data.refreshToken);
+        if (cancelled) return;
 
-            res = await fetch(`${serverURL}/api/auth/me`, {
-              headers: { Authorization: `Bearer ${data.accessToken}` },
-            });
-          } else {
+        if (res.status === 401) {
+          // Another tab or effect may already have refreshed the token.
+          const latestAccess = localStorage.getItem("rtc_access_token");
+          if (latestAccess && latestAccess !== tokenToUse) {
+            tokenToUse = latestAccess;
+            refreshToUse =
+              localStorage.getItem("rtc_refresh_token") || refreshToUse;
+            continue;
+          }
+
+          if (!refreshToUse || refreshCount >= 2) {
             handleLogout();
             return;
           }
+          refreshCount += 1;
+
+          // Single-flight refresh so StrictMode / multiple tabs cannot rotate
+          // the same refresh token twice and revoke it.
+          if (!refreshPromiseRef.current) {
+            refreshPromiseRef.current = (async () => {
+              try {
+                const refreshRes = await fetch(`${serverURL}/api/auth/refresh`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ refreshToken: refreshToUse }),
+                });
+                if (!refreshRes.ok) return null;
+                const data = await refreshRes.json();
+                if (data?.accessToken) {
+                  localStorage.setItem("rtc_access_token", data.accessToken);
+                  localStorage.setItem(
+                    "rtc_refresh_token",
+                    data.refreshToken || refreshToUse
+                  );
+                }
+                return data;
+              } catch {
+                return undefined;
+              } finally {
+                refreshPromiseRef.current = null;
+              }
+            })();
+          }
+
+          const refreshed = await refreshPromiseRef.current;
+          if (cancelled) return;
+
+          if (refreshed === undefined) {
+            if (!(await waitBeforeRetry())) {
+              setAuthRestoreError(
+                "Could not reach the server. Check your internet connection and try again."
+              );
+              setAuthLoading(false);
+              return;
+            }
+            continue;
+          }
+
+          if (!refreshed?.accessToken) {
+            handleLogout();
+            return;
+          }
+
+          tokenToUse = refreshed.accessToken;
+          refreshToUse = refreshed.refreshToken || refreshToUse;
+          setToken(tokenToUse);
+          setRefreshToken(refreshToUse);
+          continue;
         }
 
         if (res.ok) {
           const data = await res.json();
+          if (cancelled) return;
           setCurrentUser(data.user);
+          setAuthLoading(false);
+          setAuthRestoreError("");
+          setAuthRestoreStatus("Restoring your session...");
 
           try {
             const keys = await getOrGenerateE2eeKeys(data.user.id);
+            if (cancelled) return;
             setUserE2eeKeys(keys);
 
-            if (keys && keys.publicKeyJwk && JSON.stringify(keys.publicKeyJwk) !== JSON.stringify(data.user.publicKey)) {
+            if (
+              keys &&
+              keys.publicKeyJwk &&
+              JSON.stringify(keys.publicKeyJwk) !==
+                JSON.stringify(data.user.publicKey)
+            ) {
               await fetch(`${serverURL}/api/user/settings`, {
                 method: "PUT",
                 headers: {
                   "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`,
+                  Authorization: `Bearer ${tokenToUse}`,
                 },
                 body: JSON.stringify({ publicKey: keys.publicKeyJwk }),
               });
@@ -112,16 +223,33 @@ export default function App() {
                 "Encryption keys could not be created. Use HTTPS or localhost."
             );
           }
-        } else {
-          handleLogout();
+          return;
         }
-      } catch (err) {
-        console.error("Failed to fetch profile", err);
+
+        if (res.status >= 500) {
+          if (!(await waitBeforeRetry())) {
+            setAuthRestoreError(
+              "The server is not responding right now. Please try again."
+            );
+            setAuthLoading(false);
+            return;
+          }
+          continue;
+        }
+
+        setAuthRestoreError(
+          "We could not restore your session. Please try again or log in again."
+        );
+        setAuthLoading(false);
+        return;
       }
     }
 
-    fetchMe();
-  }, [token]);
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [restoreAttempt]);
 
   // Socket connection & online indication
   const currentUserId = currentUser?.id;
@@ -216,6 +344,9 @@ export default function App() {
     setToken(accessToken);
     setRefreshToken(refToken);
     setCurrentUser(user);
+    setAuthLoading(false);
+    setAuthRestoreError("");
+    setAuthRestoreStatus("Restoring your session...");
   };
 
   const handleLogout = () => {
@@ -224,9 +355,24 @@ export default function App() {
     setToken(null);
     setRefreshToken(null);
     setCurrentUser(null);
+    setUserE2eeKeys(null);
     setActivePeer(null);
+    setOnlineUsersMap({});
+    setUnreadCounts({});
+    setIsSettingsOpen(false);
+    setCallState(null);
+    setAuthLoading(false);
+    setAuthRestoreError("");
+    setAuthRestoreStatus("Restoring your session...");
     if (socket) socket.disconnect();
     setSocket(null);
+  };
+
+  const handleRetryRestore = () => {
+    setAuthRestoreError("");
+    setAuthRestoreStatus("Restoring your session...");
+    setAuthLoading(true);
+    setRestoreAttempt((n) => n + 1);
   };
 
   // Mobile/browser back button closes the open chat and returns to the list.
@@ -297,6 +443,17 @@ export default function App() {
       },
     });
   };
+
+  if (authLoading || (token && !currentUser)) {
+    return (
+      <SessionRestoreScreen
+        status={authRestoreStatus}
+        error={authRestoreError}
+        onRetry={handleRetryRestore}
+        onLogout={handleLogout}
+      />
+    );
+  }
 
   if (!token || !currentUser) {
     return <AuthScreen onAuthSuccess={handleAuthSuccess} serverURL={serverURL} />;
