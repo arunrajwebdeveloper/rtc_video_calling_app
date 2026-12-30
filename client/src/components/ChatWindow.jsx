@@ -11,6 +11,7 @@ import {
   PhoneOutgoing,
   PhoneMissed,
   Smile,
+  ArrowLeft,
 } from "lucide-react";
 import { encryptText, decryptText, getDerivedSharedKey } from "../lib/crypto.js";
 import EmojiPicker from "./EmojiPicker.jsx";
@@ -60,6 +61,7 @@ export default function ChatWindow({
   socket,
   onStartCall,
   onRemoveFriend,
+  onBack,
   isPeerOnline,
 }) {
   const [messages, setMessages] = useState([]);
@@ -502,10 +504,21 @@ export default function ChatWindow({
   ].sort((a, b) => a.sortTime - b.sortTime);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-950 relative overflow-hidden select-none">
-      <div className="p-4 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between backdrop-blur-md z-10">
-        <div className="flex items-center gap-3">
-          <div className="relative">
+    <div className="flex-1 min-w-0 w-full flex flex-col h-full bg-slate-950 relative overflow-hidden select-none">
+      <div className="p-3 md:p-4 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between gap-2 backdrop-blur-md z-10">
+        <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="md:hidden p-2 -ml-1 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors flex-none"
+              title="Back to chats"
+              aria-label="Back to chats"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+          <div className="relative flex-none">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center font-bold text-sm text-white shadow-md shadow-blue-500/20">
               {getInitials(activePeer)}
             </div>
@@ -516,10 +529,10 @@ export default function ChatWindow({
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <h2 className="font-bold text-base text-white flex items-center gap-2 min-w-0">
               <span className="truncate">{displayName(activePeer)}</span>
-              <span className="text-xs font-medium text-slate-400 truncate">
+              <span className="text-xs font-medium text-slate-400 truncate hidden sm:inline">
                 {userHandle(activePeer)}
               </span>
             </h2>
@@ -543,11 +556,11 @@ export default function ChatWindow({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 md:gap-2 flex-none">
           {isFriend && onRemoveFriend && (
             <button
               onClick={() => onRemoveFriend(activePeer)}
-              className="p-3 bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 rounded-2xl cursor-pointer transition-colors"
+              className="p-2.5 md:p-3 bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 rounded-2xl cursor-pointer transition-colors"
               title="Remove friend"
             >
               <UserMinus className="w-5 h-5" />
@@ -560,7 +573,7 @@ export default function ChatWindow({
               onStartCall(activePeer, false);
             }}
             disabled={!canCall}
-            className="p-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-2xl cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-2.5 md:p-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-2xl cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             title={
               !isFriend
                 ? "Become friends to start a call"
@@ -578,7 +591,7 @@ export default function ChatWindow({
               onStartCall(activePeer, true);
             }}
             disabled={!canCall}
-            className="p-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl shadow-lg shadow-blue-600/30 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-2.5 md:p-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl shadow-lg shadow-blue-600/30 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             title={
               !isFriend
                 ? "Become friends to start a call"

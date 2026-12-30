@@ -275,7 +275,11 @@ export default function Sidebar({
   };
 
   return (
-    <div className="w-full md:w-80 lg:w-96 bg-slate-900 border-r border-slate-800 flex flex-col h-full select-none flex-none">
+    <div
+      className={`${
+        activePeer ? "hidden md:flex" : "flex"
+      } w-full md:w-80 lg:w-96 bg-slate-900 border-r border-slate-800 flex-col h-full select-none flex-none`}
+    >
       <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/85">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shadow-md shadow-blue-500/20 relative flex-none">

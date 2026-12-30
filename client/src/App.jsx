@@ -229,9 +229,33 @@ export default function App() {
     setSocket(null);
   };
 
+  // Mobile/browser back button closes the open chat and returns to the list.
+  useEffect(() => {
+    const handlePopState = () => {
+      setActivePeer(null);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   const handleSelectPeer = (peer) => {
+    if (activePeerRef.current?.id !== peer.id) {
+      try {
+        window.history.pushState({ rtcChatOpen: true }, "");
+      } catch {
+        // History API can fail in restricted contexts; navigation still works.
+      }
+    }
     setActivePeer(peer);
     setUnreadCounts((prev) => ({ ...prev, [peer.id]: 0 }));
+  };
+
+  const handleBackFromChat = () => {
+    if (window.history.state?.rtcChatOpen) {
+      window.history.back();
+    } else {
+      setActivePeer(null);
+    }
   };
 
   const handleStartCall = (peer, isVideo) => {
@@ -313,10 +337,11 @@ export default function App() {
           socket={socket}
           onStartCall={handleStartCall}
           onRemoveFriend={handleRemoveFriend}
+          onBack={handleBackFromChat}
           isPeerOnline={onlineUsersMap[activePeer.id] === true}
         />
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center bg-slate-950 p-6 text-center">
+        <div className="hidden md:flex flex-1 flex-col items-center justify-center bg-slate-950 p-6 text-center">
           <div className="w-20 h-20 rounded-3xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-4 shadow-xl">
             <svg
               className="w-10 h-10"
