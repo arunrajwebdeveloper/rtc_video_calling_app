@@ -194,7 +194,7 @@ export default function CallScreen({ callState, socket, onEndCall }) {
           setCameraUnavailable(true);
           setCamMuted(true);
           toast.warn(
-            "Camera could not be started (it may be in use by another browser or app). Continuing with voice only."
+            "Camera could not be started (it may be in use by another browser or app). Continuing with voice only.",
           );
         }
 
@@ -532,10 +532,10 @@ export default function CallScreen({ callState, socket, onEndCall }) {
   const statusLabel = callAccepted
     ? `Connected with ${peerName}`
     : isCalling
-    ? `Calling ${peerName}...`
-    : isIncoming
-    ? `Incoming call from ${peerName}`
-    : `Call with ${peerName}`;
+      ? `Calling ${peerName}...`
+      : isIncoming
+        ? `Incoming call from ${peerName}`
+        : `Call with ${peerName}`;
 
   return (
     <div className="w-dvw h-dvh flex bg-slate-950 select-none lg:p-2 items-center justify-center">
@@ -545,9 +545,7 @@ export default function CallScreen({ callState, socket, onEndCall }) {
             <span
               className={cn(
                 "w-2.5 h-2.5 rounded-full flex-none",
-                callAccepted
-                  ? "bg-emerald-500"
-                  : "bg-amber-400 animate-pulse"
+                callAccepted ? "bg-emerald-500" : "bg-amber-400 animate-pulse",
               )}
             />
             <span className="text-xs font-semibold text-white truncate">
@@ -599,8 +597,8 @@ export default function CallScreen({ callState, socket, onEndCall }) {
                 {accepting
                   ? "Connecting..."
                   : mediaReady
-                  ? "Accept"
-                  : "Starting mic..."}
+                    ? "Accept"
+                    : "Starting mic..."}
               </button>
               <button
                 type="button"
@@ -622,7 +620,7 @@ export default function CallScreen({ callState, socket, onEndCall }) {
                   "w-14 h-14 rounded-xl flex items-center justify-center cursor-pointer transition-all shadow-md",
                   micMuted
                     ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                    : "bg-slate-800 hover:bg-slate-700 text-white"
+                    : "bg-slate-800 hover:bg-slate-700 text-white",
                 )}
               >
                 {micMuted ? (
@@ -641,8 +639,8 @@ export default function CallScreen({ callState, socket, onEndCall }) {
                     cameraUnavailable
                       ? "Camera unavailable (in use by another app or browser)"
                       : camMuted
-                      ? "Turn camera on"
-                      : "Turn camera off"
+                        ? "Turn camera on"
+                        : "Turn camera off"
                   }
                   className={cn(
                     "w-14 h-14 rounded-xl flex items-center justify-center transition-all shadow-md",
@@ -651,7 +649,8 @@ export default function CallScreen({ callState, socket, onEndCall }) {
                       : "cursor-pointer",
                     !cameraUnavailable && camMuted
                       ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                      : !cameraUnavailable && "bg-slate-800 hover:bg-slate-700 text-white"
+                      : !cameraUnavailable &&
+                          "bg-slate-800 hover:bg-slate-700 text-white",
                   )}
                 >
                   {camMuted ? (
@@ -689,8 +688,8 @@ export default function CallScreen({ callState, socket, onEndCall }) {
               muted
               playsInline
               className={cn(
-                "w-full h-full bg-slate-950 object-cover",
-                camMuted && "opacity-0"
+                "w-full h-full bg-slate-950 object-contain",
+                camMuted && "opacity-0",
               )}
             />
           </div>
@@ -706,8 +705,8 @@ export default function CallScreen({ callState, socket, onEndCall }) {
                 {isCalling
                   ? `Calling ${peerName}...`
                   : isIncoming
-                  ? `Incoming ${isVideoCall ? "video" : "voice"} call from ${peerName}`
-                  : `Call with ${peerName}`}
+                    ? `Incoming ${isVideoCall ? "video" : "voice"} call from ${peerName}`
+                    : `Call with ${peerName}`}
               </p>
               {peerHandle && (
                 <p className="text-xs text-slate-400 -mt-2">{peerHandle}</p>
@@ -722,7 +721,8 @@ export default function CallScreen({ callState, socket, onEndCall }) {
 
           {callAccepted && remoteMicMuted && (
             <div className="absolute top-20 left-1/2 -translate-x-1/2 z-10 text-xs bg-black/65 text-amber-200 px-3 py-1 rounded-lg backdrop-blur-xs flex items-center gap-1.5">
-              <MicOff className="w-3.5 h-3.5" /> {peerName} muted their microphone
+              <MicOff className="w-3.5 h-3.5" /> {peerName} muted their
+              microphone
             </div>
           )}
 
@@ -740,10 +740,10 @@ export default function CallScreen({ callState, socket, onEndCall }) {
             autoPlay
             playsInline
             className={cn(
-              "object-cover",
+              "object-contain",
               isVideoCall
                 ? "w-full h-full"
-                : "absolute w-px h-px opacity-0 pointer-events-none"
+                : "absolute w-px h-px opacity-0 pointer-events-none",
             )}
           />
 
