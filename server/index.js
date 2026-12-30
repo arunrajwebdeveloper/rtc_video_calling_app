@@ -22,7 +22,7 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 5656;
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/secure_rtc_chat_app";
+const MONGODB_URI = process.env.MONGODB_URI;
 
 function isValidId(id) {
   return mongoose.Types.ObjectId.isValid(id);
@@ -107,7 +107,10 @@ async function generateUsernameFromName(name) {
   }
   for (let i = 2; i < 100; i += 1) {
     const candidate = `${base}-${i}`;
-    if (candidate.length <= 24 && !(await User.exists({ username: candidate }))) {
+    if (
+      candidate.length <= 24 &&
+      !(await User.exists({ username: candidate }))
+    ) {
       return candidate;
     }
   }
@@ -150,7 +153,10 @@ async function canSendMessage(senderId, receiverId) {
   ]);
   if (!receiver) return false;
   if (receiver.allowStrangerConnect) return true;
-  if (sender?.allowStrangerConnect && (await hasConversation(senderId, receiverId))) {
+  if (
+    sender?.allowStrangerConnect &&
+    (await hasConversation(senderId, receiverId))
+  ) {
     return true;
   }
   return false;
@@ -170,7 +176,7 @@ async function areFriends(userA, userB) {
 process.on("unhandledRejection", (reason) => {
   console.error(
     "Unhandled promise rejection (server kept running):",
-    reason?.message || reason
+    reason?.message || reason,
   );
 });
 process.on("uncaughtException", (err) => {
@@ -222,13 +228,21 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     let cleanMobile = null;
-    if (mobileNumber !== undefined && mobileNumber !== null && String(mobileNumber).trim() !== "") {
+    if (
+      mobileNumber !== undefined &&
+      mobileNumber !== null &&
+      String(mobileNumber).trim() !== ""
+    ) {
       const normalized = normalizeMobile(mobileNumber);
       if (!isValidMobile(normalized)) {
-        return res.status(400).json({ error: "Enter a valid mobile number (7-15 digits)." });
+        return res
+          .status(400)
+          .json({ error: "Enter a valid mobile number (7-15 digits)." });
       }
       if (await isMobileTaken(normalized)) {
-        return res.status(400).json({ error: "This mobile number is already registered." });
+        return res
+          .status(400)
+          .json({ error: "This mobile number is already registered." });
       }
       cleanMobile = normalized;
     }
@@ -240,7 +254,9 @@ app.post("/api/auth/register", async (req, res) => {
         return res.status(400).json({ error: "Enter a valid email address." });
       }
       if (await isEmailTaken(normalized)) {
-        return res.status(400).json({ error: "This email address is already registered." });
+        return res
+          .status(400)
+          .json({ error: "This email address is already registered." });
       }
       cleanEmail = normalized;
     }
@@ -270,7 +286,9 @@ app.post("/api/auth/register", async (req, res) => {
     });
   } catch (err) {
     console.error("Registration error:", err);
-    res.status(500).json({ error: "Internal server error during registration." });
+    res
+      .status(500)
+      .json({ error: "Internal server error during registration." });
   }
 });
 
@@ -280,9 +298,9 @@ app.post("/api/auth/login", async (req, res) => {
     const { identifier, username, password, publicKey } = req.body;
     const rawIdentifier = (identifier ?? username ?? "").trim();
     if (!rawIdentifier || !password) {
-      return res
-        .status(400)
-        .json({ error: "Username/email/mobile number and password are required." });
+      return res.status(400).json({
+        error: "Username/email/mobile number and password are required.",
+      });
     }
 
     const cleanIdentifier = rawIdentifier.replace(/^@/, "");
@@ -299,15 +317,22 @@ app.post("/api/auth/login", async (req, res) => {
 
     const user = await User.findOne({ $or: conditions });
     if (!user) {
-      return res.status(400).json({ error: "Invalid login details or password." });
+      return res
+        .status(400)
+        .json({ error: "Invalid login details or password." });
     }
 
     const valid = await comparePassword(password, user.passwordHash);
     if (!valid) {
-      return res.status(400).json({ error: "Invalid login details or password." });
+      return res
+        .status(400)
+        .json({ error: "Invalid login details or password." });
     }
 
-    if (publicKey && JSON.stringify(publicKey) !== JSON.stringify(user.publicKey)) {
+    if (
+      publicKey &&
+      JSON.stringify(publicKey) !== JSON.stringify(user.publicKey)
+    ) {
       user.publicKey = publicKey;
     }
 
@@ -367,8 +392,14 @@ app.get("/api/auth/me", authMiddleware, async (req, res) => {
 // Update Settings
 app.put("/api/user/settings", authMiddleware, async (req, res) => {
   try {
-    const { name, allowStrangerConnect, publicKey, mobileNumber, email, username } =
-      req.body;
+    const {
+      name,
+      allowStrangerConnect,
+      publicKey,
+      mobileNumber,
+      email,
+      username,
+    } = req.body;
     const current = await User.findById(req.user.id);
     if (!current) {
       return res.status(404).json({ error: "User not found." });
@@ -396,10 +427,14 @@ app.put("/api/user/settings", authMiddleware, async (req, res) => {
       } else {
         const normalized = normalizeMobile(mobileNumber);
         if (!isValidMobile(normalized)) {
-          return res.status(400).json({ error: "Enter a valid mobile number (7-15 digits)." });
+          return res
+            .status(400)
+            .json({ error: "Enter a valid mobile number (7-15 digits)." });
         }
         if (await isMobileTaken(normalized, req.user.id)) {
-          return res.status(400).json({ error: "This mobile number is already registered." });
+          return res
+            .status(400)
+            .json({ error: "This mobile number is already registered." });
         }
         updates.mobileNumber = normalized;
       }
@@ -410,10 +445,14 @@ app.put("/api/user/settings", authMiddleware, async (req, res) => {
       } else {
         const normalized = normalizeEmail(email);
         if (!isValidEmail(normalized)) {
-          return res.status(400).json({ error: "Enter a valid email address." });
+          return res
+            .status(400)
+            .json({ error: "Enter a valid email address." });
         }
         if (await isEmailTaken(normalized, req.user.id)) {
-          return res.status(400).json({ error: "This email address is already registered." });
+          return res
+            .status(400)
+            .json({ error: "This email address is already registered." });
         }
         updates.email = normalized;
       }
@@ -435,7 +474,8 @@ app.put("/api/user/settings", authMiddleware, async (req, res) => {
       if (cleanUsername !== current.username) {
         if (current.usernameLastChangedAt) {
           const nextChange = new Date(
-            current.usernameLastChangedAt.getTime() + USERNAME_CHANGE_COOLDOWN_MS
+            current.usernameLastChangedAt.getTime() +
+              USERNAME_CHANGE_COOLDOWN_MS,
           );
           if (Date.now() < nextChange.getTime()) {
             const nextStr = nextChange.toLocaleDateString("en-US", {
@@ -556,7 +596,8 @@ app.get("/api/users/search", authMiddleware, async (req, res) => {
       const canChat =
         isFriend ||
         !!u.allowStrangerConnect ||
-        (!!me?.allowStrangerConnect && (await hasConversation(req.user.id, u._id)));
+        (!!me?.allowStrangerConnect &&
+          (await hasConversation(req.user.id, u._id)));
 
       return {
         id: u._id,
@@ -576,7 +617,7 @@ app.get("/api/users/search", authMiddleware, async (req, res) => {
           : null,
         isOnline,
       };
-    })
+    }),
   );
 
   res.json({ users: formatted });
@@ -592,12 +633,12 @@ app.get("/api/friends/list", authMiddleware, async (req, res) => {
   ]);
 
   const friendIds = relations.map((f) =>
-    f.user1Id.toString() === req.user.id ? f.user2Id : f.user1Id
+    f.user1Id.toString() === req.user.id ? f.user2Id : f.user1Id,
   );
   const friendIdSet = new Set(friendIds.map((id) => id.toString()));
 
   const friends = await User.find({ _id: { $in: friendIds } }).select(
-    "name username email mobileNumber allowStrangerConnect publicKey"
+    "name username email mobileNumber allowStrangerConnect publicKey",
   );
 
   // Non-friend contacts that have messaged with the current user and are still
@@ -621,10 +662,10 @@ app.get("/api/friends/list", authMiddleware, async (req, res) => {
   let nonFriends = [];
   if (nonFriendIds.size > 0) {
     const users = await User.find({ _id: { $in: [...nonFriendIds] } }).select(
-      "name username email mobileNumber allowStrangerConnect publicKey"
+      "name username email mobileNumber allowStrangerConnect publicKey",
     );
     nonFriends = users.filter(
-      (u) => me?.allowStrangerConnect || u.allowStrangerConnect
+      (u) => me?.allowStrangerConnect || u.allowStrangerConnect,
     );
   }
 
@@ -776,7 +817,11 @@ app.post("/api/friends/request", authMiddleware, async (req, res) => {
 // Respond to Friend Request
 app.post("/api/friends/respond", authMiddleware, async (req, res) => {
   const { requestId, action } = req.body;
-  if (!requestId || !isValidId(requestId) || !["accept", "reject"].includes(action)) {
+  if (
+    !requestId ||
+    !isValidId(requestId) ||
+    !["accept", "reject"].includes(action)
+  ) {
     return res.status(400).json({ error: "Invalid request or action." });
   }
 
@@ -836,31 +881,37 @@ app.post("/api/friends/respond", authMiddleware, async (req, res) => {
 });
 
 // Cancel an outgoing Friend Request
-app.delete("/api/friends/request/:requestId", authMiddleware, async (req, res) => {
-  const { requestId } = req.params;
-  if (!isValidId(requestId)) {
-    return res.status(400).json({ error: "Invalid request id." });
-  }
+app.delete(
+  "/api/friends/request/:requestId",
+  authMiddleware,
+  async (req, res) => {
+    const { requestId } = req.params;
+    if (!isValidId(requestId)) {
+      return res.status(400).json({ error: "Invalid request id." });
+    }
 
-  const friendReq = await FriendRequest.findOne({
-    _id: requestId,
-    senderId: req.user.id,
-    status: "pending",
-  });
+    const friendReq = await FriendRequest.findOne({
+      _id: requestId,
+      senderId: req.user.id,
+      status: "pending",
+    });
 
-  if (!friendReq) {
-    return res.status(404).json({ error: "Pending friend request not found." });
-  }
+    if (!friendReq) {
+      return res
+        .status(404)
+        .json({ error: "Pending friend request not found." });
+    }
 
-  await friendReq.deleteOne();
+    await friendReq.deleteOne();
 
-  emitToUser(friendReq.receiverId.toString(), "friend-request-cancelled", {
-    requestId: friendReq._id.toString(),
-    senderId: req.user.id,
-  });
+    emitToUser(friendReq.receiverId.toString(), "friend-request-cancelled", {
+      requestId: friendReq._id.toString(),
+      senderId: req.user.id,
+    });
 
-  res.json({ message: "Friend request cancelled." });
-});
+    res.json({ message: "Friend request cancelled." });
+  },
+);
 
 // Remove a Friend
 app.delete("/api/friends/:friendId", authMiddleware, async (req, res) => {
@@ -877,7 +928,9 @@ app.delete("/api/friends/:friendId", authMiddleware, async (req, res) => {
   });
 
   if (!relation) {
-    return res.status(404).json({ error: "You are not friends with this user." });
+    return res
+      .status(404)
+      .json({ error: "You are not friends with this user." });
   }
 
   await relation.deleteOne();
@@ -943,7 +996,6 @@ app.get("/api/messages/:peerId", authMiddleware, async (req, res) => {
   });
 });
 
-
 // --- REAL-TIME SOCKET SERVER ---
 
 const server = http.createServer(app);
@@ -990,7 +1042,10 @@ async function recordCallLog(session, status) {
   try {
     const duration =
       status === "completed" && session.acceptedAt
-        ? Math.max(0, Math.round((Date.now() - session.acceptedAt.getTime()) / 1000))
+        ? Math.max(
+            0,
+            Math.round((Date.now() - session.acceptedAt.getTime()) / 1000),
+          )
         : 0;
 
     const log = await CallLog.create({
@@ -1054,7 +1109,9 @@ io.use((socket, next) => {
 
 io.on("connection", (socket) => {
   const userId = socket.userId;
-  console.log(`User connected: ${socket.username} (${userId}) [Socket: ${socket.id}]`);
+  console.log(
+    `User connected: ${socket.username} (${userId}) [Socket: ${socket.id}]`,
+  );
 
   if (!onlineUsers.has(userId)) {
     onlineUsers.set(userId, new Set());
@@ -1068,49 +1125,55 @@ io.on("connection", (socket) => {
   socket.emit("online-users-list", onlineList);
 
   // Real-time Chat Messaging (friends only)
-  socket.on("send-message", async ({ receiverId, ciphertext, iv, isE2ee, clientId }) => {
-    try {
-      if (!receiverId || !isValidId(receiverId) || !ciphertext || !iv) {
-        socket.emit("message-error", { clientId, error: "Invalid message." });
-        return;
-      }
+  socket.on(
+    "send-message",
+    async ({ receiverId, ciphertext, iv, isE2ee, clientId }) => {
+      try {
+        if (!receiverId || !isValidId(receiverId) || !ciphertext || !iv) {
+          socket.emit("message-error", { clientId, error: "Invalid message." });
+          return;
+        }
 
-      const receiver = await User.findById(receiverId).select(
-        "allowStrangerConnect"
-      );
-      if (!receiver) {
+        const receiver = await User.findById(receiverId).select(
+          "allowStrangerConnect",
+        );
+        if (!receiver) {
+          socket.emit("message-error", {
+            clientId,
+            error: "This user no longer exists.",
+          });
+          return;
+        }
+
+        const allowed = await canSendMessage(userId, receiverId);
+        if (!allowed) {
+          socket.emit("message-error", {
+            clientId,
+            error: "This user only accepts messages from friends.",
+          });
+          return;
+        }
+
+        const savedMsg = await Message.create({
+          senderId: userId,
+          receiverId,
+          ciphertext,
+          iv,
+          isE2ee: isE2ee ?? true,
+        });
+
+        const payload = { ...savedMsg.toObject(), clientId };
+        emitToUser(receiverId, "receive-message", payload);
+        socket.emit("message-sent", payload);
+      } catch (err) {
+        console.error("send-message error:", err);
         socket.emit("message-error", {
           clientId,
-          error: "This user no longer exists.",
+          error: "Failed to send message.",
         });
-        return;
       }
-
-      const allowed = await canSendMessage(userId, receiverId);
-      if (!allowed) {
-        socket.emit("message-error", {
-          clientId,
-          error: "This user only accepts messages from friends.",
-        });
-        return;
-      }
-
-      const savedMsg = await Message.create({
-        senderId: userId,
-        receiverId,
-        ciphertext,
-        iv,
-        isE2ee: isE2ee ?? true,
-      });
-
-      const payload = { ...savedMsg.toObject(), clientId };
-      emitToUser(receiverId, "receive-message", payload);
-      socket.emit("message-sent", payload);
-    } catch (err) {
-      console.error("send-message error:", err);
-      socket.emit("message-error", { clientId, error: "Failed to send message." });
-    }
-  });
+    },
+  );
 
   // Typing Indicators (subject to messaging permission)
   socket.on("typing", async ({ receiverId, isTyping }) => {
@@ -1214,7 +1277,10 @@ io.on("connection", (socket) => {
     try {
       const session = finishCallSession(userId, targetUserId);
       if (session) {
-        await recordCallLog(session, session.acceptedAt ? "completed" : "declined");
+        await recordCallLog(
+          session,
+          session.acceptedAt ? "completed" : "declined",
+        );
       }
       emitToUser(targetUserId, "call-rejected", { responderId: userId });
     } catch (err) {
@@ -1230,8 +1296,8 @@ io.on("connection", (socket) => {
         const status = session.acceptedAt
           ? "completed"
           : reason === "no-answer"
-          ? "no-answer"
-          : "cancelled";
+            ? "no-answer"
+            : "cancelled";
         await recordCallLog(session, status);
       }
       emitToUser(targetUserId, "call-cancelled", { callerId: userId });
@@ -1248,8 +1314,8 @@ io.on("connection", (socket) => {
         const status = session.acceptedAt
           ? "completed"
           : userId.toString() === session.callerId
-          ? "cancelled"
-          : "declined";
+            ? "cancelled"
+            : "declined";
         await recordCallLog(session, status);
       }
       emitToUser(targetUserId, "call-ended", { peerId: userId });
@@ -1282,7 +1348,10 @@ io.on("connection", (socket) => {
         if (peerId) {
           const session = finishCallSession(userId, peerId);
           if (session) {
-            await recordCallLog(session, session.acceptedAt ? "completed" : "missed");
+            await recordCallLog(
+              session,
+              session.acceptedAt ? "completed" : "missed",
+            );
           }
           emitToUser(peerId, "call-ended", {
             peerId: userId,
