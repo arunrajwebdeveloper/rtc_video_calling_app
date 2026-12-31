@@ -282,7 +282,7 @@ export default function Sidebar({
     >
       <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/85">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shadow-md shadow-blue-500/20 relative flex-none">
+          <div className="w-10 h-10 rounded-2xl bg-linear-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shadow-md shadow-blue-500/20 relative flex-none">
             {getInitials(currentUser)}
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-slate-900" />
           </div>

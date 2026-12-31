@@ -698,7 +698,7 @@ export default function CallScreen({ callState, socket, onEndCall }) {
         <div className="absolute inset-0 w-full h-full bg-slate-950 flex items-center justify-center">
           {!callAccepted && (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-300 font-medium z-5 gap-3 bg-slate-950/85 backdrop-blur-sm px-6 text-center">
-              <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-blue-500/20">
+              <div className="w-20 h-20 rounded-3xl bg-linear-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-blue-500/20">
                 {peerName.substring(0, 2).toUpperCase()}
               </div>
               <p className="text-sm">
@@ -749,7 +749,7 @@ export default function CallScreen({ callState, socket, onEndCall }) {
 
           {!isVideoCall && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white text-3xl font-bold shadow-2xl shadow-blue-500/20">
+              <div className="w-24 h-24 rounded-full bg-linear-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white text-3xl font-bold shadow-2xl shadow-blue-500/20">
                 {peerName.substring(0, 2).toUpperCase()}
               </div>
             </div>

@@ -13,7 +13,11 @@ import {
   Smile,
   ArrowLeft,
 } from "lucide-react";
-import { encryptText, decryptText, getDerivedSharedKey } from "../lib/crypto.js";
+import {
+  encryptText,
+  decryptText,
+  getDerivedSharedKey,
+} from "../lib/crypto.js";
 import EmojiPicker from "./EmojiPicker.jsx";
 import { soundManager } from "../lib/sound.js";
 import {
@@ -108,7 +112,7 @@ export default function ChatWindow({
         const key = await getDerivedSharedKey(
           userE2eeKeys.privateKey,
           activePeer.publicKey,
-          activePeer.id
+          activePeer.id,
         );
         if (!cancelled && key) {
           sharedKeyRef.current = key;
@@ -141,9 +145,12 @@ export default function ChatWindow({
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
         const fetchConversation = async () => {
-          const res = await fetch(`${serverURL}/api/messages/${activePeer.id}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
+          const res = await fetch(
+            `${serverURL}/api/messages/${activePeer.id}`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          );
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             return {
@@ -191,7 +198,7 @@ export default function ChatWindow({
           const derived = await getDerivedSharedKey(
             userE2eeKeys.privateKey,
             peerKey,
-            activePeer.id
+            activePeer.id,
           );
           if (derived) {
             key = derived;
@@ -211,7 +218,7 @@ export default function ChatWindow({
               text = msg.ciphertext;
             }
             return { ...msg, text };
-          })
+          }),
         );
 
         if (!cancelled) {
@@ -219,12 +226,12 @@ export default function ChatWindow({
             (msg) =>
               msg.isE2ee &&
               (msg.text === KEY_UNAVAILABLE ||
-                msg.text === "[Decryption Error]")
+                msg.text === "[Decryption Error]"),
           );
           setKeyWarning(
             stillLocked && userE2eeKeys
               ? `This conversation could not be decrypted with the current browser key. Make sure ${displayName(activePeer)}'s key is uploaded (they must log in), and avoid using the same account in two browsers.`
-              : ""
+              : "",
           );
           setMessages(decryptedList);
           setCallLogs(data.callLogs || []);
@@ -259,7 +266,7 @@ export default function ChatWindow({
           msg.iv &&
           (!msg.text ||
             msg.text === KEY_UNAVAILABLE ||
-            msg.text === "[Decryption Error]")
+            msg.text === "[Decryption Error]"),
       );
       if (!needsReDecrypt) return;
 
@@ -276,7 +283,7 @@ export default function ChatWindow({
             return text === msg.text ? msg : { ...msg, text };
           }
           return msg;
-        })
+        }),
       );
 
       if (!cancelled) {
@@ -284,13 +291,12 @@ export default function ChatWindow({
         const stillLocked = updated.some(
           (msg) =>
             msg.isE2ee &&
-            (msg.text === KEY_UNAVAILABLE ||
-              msg.text === "[Decryption Error]")
+            (msg.text === KEY_UNAVAILABLE || msg.text === "[Decryption Error]"),
         );
         setKeyWarning(
           stillLocked
             ? `Some messages were encrypted with a different key. This usually happens when the same account is used in two browsers. New messages will work normally.`
-            : ""
+            : "",
         );
       }
     }
@@ -308,13 +314,21 @@ export default function ChatWindow({
       if (msg.senderId === activePeer.id || msg.receiverId === activePeer.id) {
         let text = msg.ciphertext;
         if (msg.isE2ee && msg.iv) {
-          text = await decryptText(msg.ciphertext, msg.iv, sharedKeyRef.current);
+          text = await decryptText(
+            msg.ciphertext,
+            msg.iv,
+            sharedKeyRef.current,
+          );
         }
         setMessages((prev) => [...prev, { ...msg, text }]);
         soundManager.playMessagePop();
 
         // Browser Native Notification
-        if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+        if (
+          document.hidden &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
           new Notification(`New message from ${displayName(activePeer)}`, {
             body: text.startsWith("[") ? "New encrypted message" : text,
           });
@@ -333,8 +347,8 @@ export default function ChatWindow({
       setSendError("");
       setMessages((prev) =>
         prev.map((m) =>
-          m._id === msg.clientId ? { ...msg, text: m.text, _id: msg._id } : m
-        )
+          m._id === msg.clientId ? { ...msg, text: m.text, _id: msg._id } : m,
+        ),
       );
     };
 
@@ -350,8 +364,10 @@ export default function ChatWindow({
       const callerId = String(log.callerId || "");
       const receiverId = String(log.receiverId || "");
       const belongsToConversation =
-        (callerId === String(currentUserId) && receiverId === String(activePeer.id)) ||
-        (callerId === String(activePeer.id) && receiverId === String(currentUserId));
+        (callerId === String(currentUserId) &&
+          receiverId === String(activePeer.id)) ||
+        (callerId === String(activePeer.id) &&
+          receiverId === String(currentUserId));
       if (!belongsToConversation) return;
 
       setCallLogs((prev) => {
@@ -417,7 +433,9 @@ export default function ChatWindow({
       return;
     }
     if (!sharedKey) {
-      setSendError("Encryption keys are not ready yet. Please wait a moment and try again.");
+      setSendError(
+        "Encryption keys are not ready yet. Please wait a moment and try again.",
+      );
       return;
     }
 
@@ -519,7 +537,7 @@ export default function ChatWindow({
             </button>
           )}
           <div className="relative flex-none">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center font-bold text-sm text-white shadow-md shadow-blue-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-linear-to-tr from-blue-600 to-indigo-500 flex items-center justify-center font-bold text-sm text-white shadow-md shadow-blue-500/20">
               {getInitials(activePeer)}
             </div>
             <span
@@ -578,8 +596,8 @@ export default function ChatWindow({
               !isFriend
                 ? "Become friends to start a call"
                 : isPeerOnline
-                ? "Start Voice Call"
-                : "User is offline"
+                  ? "Start Voice Call"
+                  : "User is offline"
             }
           >
             <Phone className="w-5 h-5" />
@@ -596,8 +614,8 @@ export default function ChatWindow({
               !isFriend
                 ? "Become friends to start a call"
                 : isPeerOnline
-                ? "Start Video Call"
-                : "User is offline"
+                  ? "Start Video Call"
+                  : "User is offline"
             }
           >
             <Video className="w-5 h-5" />
@@ -625,7 +643,8 @@ export default function ChatWindow({
         ) : timeline.length === 0 ? (
           <div className="text-center py-12 px-4 text-slate-500 text-xs">
             <LockKeyhole className="w-8 h-8 mx-auto mb-2 opacity-30 text-emerald-400" />
-            Messages are end-to-end encrypted. Say hello to {displayName(activePeer)}!
+            Messages are end-to-end encrypted. Say hello to{" "}
+            {displayName(activePeer)}!
           </div>
         ) : (
           timeline.map((entry, idx) => {
@@ -633,18 +652,19 @@ export default function ChatWindow({
               const log = entry.item;
               const { isMeCaller, label, failed } = getCallLogInfo(
                 log,
-                currentUserId
+                currentUserId,
               );
               const timeStr = new Date(log.startedAt).toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
               });
-              const isMissed = log.status === "missed" || log.status === "no-answer";
+              const isMissed =
+                log.status === "missed" || log.status === "no-answer";
               const CallIcon = isMissed
                 ? PhoneMissed
                 : isMeCaller
-                ? PhoneOutgoing
-                : PhoneIncoming;
+                  ? PhoneOutgoing
+                  : PhoneIncoming;
 
               return (
                 <div
@@ -727,13 +747,17 @@ export default function ChatWindow({
                       : "bg-slate-800 text-slate-100 rounded-bl-none border border-slate-700/50"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                  <p className="whitespace-pre-wrap wrap-break-word">
+                    {msg.text}
+                  </p>
                   <div
                     className={`flex items-center gap-1 text-[10px] mt-1 ${
                       isMe ? "text-blue-200 justify-end" : "text-slate-400"
                     }`}
                   >
-                    {msg.isE2ee && <Lock className="w-2.5 h-2.5 text-emerald-400" />}
+                    {msg.isE2ee && (
+                      <Lock className="w-2.5 h-2.5 text-emerald-400" />
+                    )}
                     <span>{timeStr}</span>
                   </div>
                 </div>
